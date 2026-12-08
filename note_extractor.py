@@ -1,32 +1,252 @@
 import librosa
 import numpy as np
+from scipy.ndimage import median_filter
+from collections import defaultdict
 
 # Get uploaded file name
 filename = "baby_laugh.mp3"
+FRAME_LENGTH = 2048
+HOP_LENGTH = 256
 
-# Load audio
+MIN_NOTE_DURATION = 0.08
+MAX_GAP_FRAMES = 2
+JUMP_THRESHOLD = 3  #SEMITONES
+
+# 1. Load audio
 audio, sr = librosa.load(filename, sr=None)
+audio_duration = len(audio) / sr
 
 print("Audio loaded successfully!")
-print("Sampling rate:", sr)
-print("Duration:", len(audio) / sr, "seconds")
+print("Sampling rate:", sr, "Hz")
+print("Duration:", round(audio_duration, 2), "seconds")
 
-# Detect pitch
+# 2. Detect pitch using PYIN
 f0, voiced_flag, voiced_prob = librosa.pyin(
     audio,
     fmin=librosa.note_to_hz("C2"),
-    fmax=librosa.note_to_hz("C7")
+    fmax=librosa.note_to_hz("C7"),
+    sr = sr,
+    frame_length = FRAME_LENGTH,
+    hop_length = HOP_LENGTH
 )
+times = librosa.frames_to_time(
+    np.arange(len(f0)),
+    sr=sr,
+    hop_length=HOP_LENGTH
+)
+valid = voiced_flag & np.isfinite(f0)
 
-# Convert frequency to musical notes
-notes = librosa.hz_to_note(f0)
+# 3. Convert frequency into MIDI note numbers
+midi_values = np.full(len(f0), np.nan)
 
-# Display detected notes
-print("\nDetected notes:\n")
+midi_values[valid] = librosa.hz_to_midi(f0[valid])
 
-for i in range(len(f0)):
-    if not np.isnan(f0[i]):
+# Smooth pitch estimates to reduce small fluctuations
+if np.any(valid):
+
+    indices = np.arange(len(midi_values))
+
+    filled = np.interp(
+        indices,
+        indices[valid],
+        midi_values[valid]
+    )
+
+    smoothed = median_filter(filled, size=5)
+
+    midi_values[valid] = np.round(
+        smoothed[valid]
+    ).astype(int)
+# 4. IDENTIFY INDIVIDUAL NOTE EVENTS
+note_events = []
+
+start = None
+current_note = None
+last_valid = None
+
+frame_duration = HOP_LENGTH / sr
+
+
+def save_event(start_frame, end_frame, note):
+
+    event_start = times[start_frame]
+    event_end = times[end_frame] + frame_duration
+
+    event_duration = event_end - event_start
+
+    if event_duration >= MIN_NOTE_DURATION:
+
+        note_events.append({
+            "note": int(note),
+            "start": event_start,
+            "end": event_end,
+            "duration": event_duration
+        })
+
+
+for i in range(len(midi_values)):
+
+    if not valid[i]:
+        continue
+
+    note = int(midi_values[i])
+
+    if start is None:
+
+        start = i
+        current_note = note
+        last_valid = i
+
+    elif (
+        note == current_note
+        and i - last_valid <= MAX_GAP_FRAMES + 1
+    ):
+
+        last_valid = i
+
+    else:
+
+        save_event(start, last_valid, current_note)
+
+        start = i
+        current_note = note
+        last_valid = i
+
+
+# Save the final event
+if start is not None:
+
+    save_event(start, last_valid, current_note)
+    
+# 5. Display detected notes
+print("\n---------------Detected note events---------------:\n")
+if not note_events:
+
+    print("No notes detected. Try a clearer audio recording.")
+
+else:
+
+    for i, event in enumerate(note_events, start=1):
+
+        note_name = librosa.midi_to_note(event["note"])
+
         print(
-            f"{i}: "
-            f"{f0[i]:.2f} Hz → {notes[i]}"
+            f"{i}. {note_name} | "
+            f"Start: {event['start']:.2f}s | "
+            f"End: {event['end']:.2f}s | "
+            f"Duration: {event['duration']:.3f}s"
         )
+# 6. AVERAGE DURATION OF EACH NOTE
+note_durations = defaultdict(list)
+
+for event in note_events:
+
+    note_name = librosa.midi_to_note(event["note"])
+
+    note_durations[note_name].append(event["duration"])
+
+
+print("\n---------------AVERAGE DURATION OF EACH NOTE--------------")
+for note, durations in sorted(
+    note_durations.items(),
+    key=lambda item: librosa.note_to_midi(item[0])
+):
+
+    average = np.mean(durations)
+
+    print(
+        f"{note}: {average:.3f} seconds "
+        f"({len(durations)} occurrences)"
+    )
+
+
+# Overall average duration
+if note_events:
+
+    overall_average = np.mean([
+        event["duration"] for event in note_events
+    ])
+
+    print(
+        "\nOverall average note duration:",
+        round(overall_average, 3),
+        "seconds"
+    )
+# 7. RATE OF CHANGE OF NOTES
+print("\nRATE OF CHANGE OF NOTES")
+print("-----------------------")
+
+event_times = []
+event_notes = []
+rate_times = []
+rates = []
+
+ascending = 0
+descending = 0
+constant = 0
+pitch_jumps = 0
+
+for event in note_events:
+
+    midpoint = (event["start"] + event["end"]) / 2
+
+    event_times.append(midpoint)
+    event_notes.append(event["note"])
+
+
+for i in range(1, len(note_events)):
+
+    previous = note_events[i - 1]
+    current = note_events[i]
+
+    pitch_change = current["note"] - previous["note"]
+
+    previous_time = (
+        previous["start"] + previous["end"]
+    ) / 2
+
+    current_time = (
+        current["start"] + current["end"]
+    ) / 2
+
+    time_change = current_time - previous_time
+
+    if time_change <= 0:
+        continue
+
+    rate = pitch_change / time_change
+
+    rate_times.append(current_time)
+    rates.append(rate)
+
+    previous_name = librosa.midi_to_note(previous["note"])
+    current_name = librosa.midi_to_note(current["note"])
+
+    print(f"{previous_name} -> {current_name}")
+
+    print(f"Pitch change: {pitch_change:+d} semitones")
+
+    print(f"Rate of change: {rate:.2f} semitones/second")
+
+    if pitch_change > 0:
+
+        print("Movement: Ascending")
+        ascending += 1
+
+    elif pitch_change < 0:
+
+        print("Movement: Descending")
+        descending += 1
+
+    else:
+
+        print("Movement: Constant")
+        constant += 1
+
+    if abs(pitch_change) >= JUMP_THRESHOLD:
+
+        print("Pitch jump detected!")
+        pitch_jumps += 1
+
+    print()
+
