@@ -485,6 +485,19 @@ if note_events:
     plt.legend()
     plt.tight_layout()
     plt.show() 
-    
+# 11. GRAPH 2: RATE OF CHANGE
+if rates:
+    plt.figure(figsize = (13,5))
+    plt.axhline(y = 0 , linestyle = "--")
+    plt.plot(rate_times,rates,marker = "o" , label = "Rate of pitch change")
+    plt.title("Rate of Change of Musical Notes")
+    plt.xlabel("Time (seconds)")
+    plt.ylabel("Rate(semitones/second)")
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+print("I AM DONE YARR THE ANALYSIS IS COMPLETED FINALLY HOPEFULLY WILL WORK MORE IF I CONTINUE RESERCHING .....BOII BOII(special bye i use to do )")
+
     
     
