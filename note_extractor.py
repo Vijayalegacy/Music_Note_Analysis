@@ -289,3 +289,123 @@ if len(note_events) >= 2:
     }
 
     n = len(note_labels)
+    # Initialise transition count matrix
+    transition_matrix = np.zeros(
+        (n, n),
+        dtype=int
+    )
+
+    # Count transitions between consecutive note events
+    for i in range(1, len(grouped_notes)):
+
+        previous_note = grouped_notes[i - 1]
+        current_note = grouped_notes[i]
+
+        row = note_to_index[previous_note]
+        col = note_to_index[current_note]
+
+        transition_matrix[row, col] += 1
+     # Calculate transition probabilities
+    row_totals = transition_matrix.sum(axis=1)
+
+    probability_matrix = np.divide(
+        transition_matrix,
+        row_totals[:, np.newaxis],
+        out=np.zeros_like(
+            transition_matrix,
+            dtype=float
+        ),
+        where=row_totals[:, np.newaxis] != 0
+    )
+
+    # DISPLAY TRANSITION COUNTS
+
+    print("\nTRANSITION COUNTS")
+    print("Rows = Previous note")
+    print("Columns = Next note\n")
+
+    print("       ", end="")
+
+    for label in note_labels:
+        print(f"{label:>7}", end="")
+
+    print()
+
+    for i, label in enumerate(note_labels):
+
+        print(f"{label:>7}", end="")
+
+        for j in range(n):
+
+            print(
+                f"{transition_matrix[i, j]:>7}",
+                end=""
+            )
+
+        print()
+     # DISPLAY TRANSITION PROBABILITIES
+
+    print("\nTRANSITION PROBABILITIES")
+    print("Each row represents the probability of the next note.\n")
+
+    print("       ", end="")
+
+    for label in note_labels:
+        print(f"{label:>7}", end="")
+
+    print()
+
+    for i, label in enumerate(note_labels):
+
+        print(f"{label:>7}", end="")
+
+        for j in range(n):
+
+            print(
+                f"{probability_matrix[i, j]:>7.2f}",
+                end=""
+            )
+
+        print()
+
+    # GRAPH 3: PITCH TRANSITION MATRIX
+
+    plt.figure(figsize=(12, 9))
+
+    plt.imshow(
+        probability_matrix,
+        cmap="viridis",
+        aspect="auto",
+        interpolation="nearest",
+        vmin=0,
+        vmax=1
+    )
+
+    plt.colorbar(
+        label="Transition Probability"
+    )
+
+    plt.xticks(
+        np.arange(n),
+        note_labels
+    )
+
+    plt.yticks(
+        np.arange(n),
+        note_labels
+    )
+
+    plt.title("Pitch Transition Probability Matrix")
+    plt.xlabel("Next Note")
+    plt.ylabel("Previous Note")
+
+    plt.tight_layout()
+    plt.show()
+
+
+else:
+
+    print("Not enough note events to calculate transitions.")
+        
+    
+    
