@@ -446,6 +446,45 @@ if rates:
         round(maximum_rate, 2),
         "semitones/second"
     )
-        
+
+
+# 10. GRAPH 1: NOTE MOVEMENT
+if note_events:
+
+    plt.figure(figsize=(13, 6))
+
+    plt.step(
+        event_times,
+        event_notes,
+        where="mid",
+        linewidth=2,
+        label="Detected pitch"
+    )
+
+    plt.scatter(
+        event_times,
+        event_notes
+    )
+
+    for x, y in zip(event_times, event_notes):
+
+        label = librosa.midi_to_note(y)
+
+        plt.annotate(
+            label,
+            (x, y),
+            textcoords="offset points",
+            xytext=(0, 7),
+            ha="center"
+        )
+
+    plt.title("Musical Note Movement Over Time")
+    plt.xlabel("Time (seconds)")
+    plt.ylabel("MIDI Note Number")
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.show() 
+    
     
     
