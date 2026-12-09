@@ -173,9 +173,7 @@ if note_events:
         "seconds"
     )
 # 7. RATE OF CHANGE OF NOTES
-print("\nRATE OF CHANGE OF NOTES")
-print("-----------------------")
-
+print("\n----------------RATE OF CHANGE OF NOTES---------------\n")
 event_times = []
 event_notes = []
 rate_times = []
@@ -252,8 +250,7 @@ for i in range(1, len(note_events)):
 # 8. PITCH TRANSITION MATRIX
 #    GROUPED BY NOTE NAME (WITHOUT OCTAVE)
 
-print("\nPITCH TRANSITION MATRIX")
-print("-----------------------")
+print("\n---------------PITCH TRANSITION MATRIX---------------\n")
 
 if len(note_events) >= 2:
 
@@ -406,6 +403,49 @@ if len(note_events) >= 2:
 else:
 
     print("Not enough note events to calculate transitions.")
+# 9. PROJECT SUMMARY
+print("\n---------------PROJECT SUMMARY---------------\n")
+
+print("Total note events:", len(note_events))
+
+print("Ascending transitions:", ascending)
+print("Descending transitions:", descending)
+print("Constant transitions:", constant)
+print("Pitch jumps:", pitch_jumps)
+
+if note_events:
+
+    overall_average = np.mean([
+        event["duration"] for event in note_events
+    ])
+
+    print(
+        "Overall average note duration:",
+        round(overall_average, 3),
+        "seconds"
+    )
+
+if rates:
+
+    average_rate = np.mean([
+        abs(r) for r in rates
+    ])
+
+    maximum_rate = max(
+        abs(r) for r in rates
+    )
+
+    print(
+        "Average absolute rate of change:",
+        round(average_rate, 2),
+        "semitones/second"
+    )
+
+    print(
+        "Maximum absolute rate of change:",
+        round(maximum_rate, 2),
+        "semitones/second"
+    )
         
     
     
