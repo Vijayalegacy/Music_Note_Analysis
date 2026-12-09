@@ -249,4 +249,43 @@ for i in range(1, len(note_events)):
         pitch_jumps += 1
 
     print()
+# 8. PITCH TRANSITION MATRIX
+#    GROUPED BY NOTE NAME (WITHOUT OCTAVE)
 
+print("\nPITCH TRANSITION MATRIX")
+print("-----------------------")
+
+if len(note_events) >= 2:
+
+    # Convert MIDI notes into pitch classes
+    # Example: C3, C4, C5 all become C
+    grouped_notes = []
+    note_labels = [
+        "C", "C#", "D", "D#", "E", "F",
+        "F#", "G", "G#", "A", "A#", "B"
+    ]
+
+    for event in note_events:
+
+        midi_note = event["note"]
+
+        # Convert MIDI number into pitch class (0-11)
+        pitch_class = midi_note % 12
+
+        # Use our own fixed note labels
+        note_name = note_labels[pitch_class]
+
+        grouped_notes.append(note_name)
+
+
+    # Twelve musical note categories
+    note_labels = [
+        "C", "C#", "D", "D#", "E", "F",
+        "F#", "G", "G#", "A", "A#", "B"
+    ]
+
+    note_to_index = {
+        note: i for i, note in enumerate(note_labels)
+    }
+
+    n = len(note_labels)
